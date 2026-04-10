@@ -1,0 +1,48 @@
+# Dependencias para Módulos Avanzados - Cerebro v3.0
+
+## GRUPO 1: Audio & Voz (app/services/audio_service.py)
+openai-whisper>=20240314  # Transcripción de audio
+coqui-tts>=0.10.0         # Síntesis de voz
+librosa>=0.10.0           # Análisis de audio
+scipy>=1.10.0             # Procesamiento de señales
+soundfile>=0.12.0         # Manejo de archivos WAV/FLAC
+numpy>=1.24.0             # Operaciones numéricas
+
+## GRUPO 2: Análisis de Código (app/services/code_analyzer.py)
+pylint>=2.17.0            # Linting avanzado
+radon>=6.0.0              # Análisis de complejidad
+rope>=1.0.0               # Refactoring
+
+## GRUPO 3: Análisis de Datos (app/services/analytics_service.py)
+pandas>=2.0.0             # Manipulación de datos
+numpy>=1.24.0             # Operaciones numéricas
+scikit-learn>=1.2.0       # Machine Learning
+plotly>=5.8.0             # Visualizaciones
+openpyxl>=3.10.0          # Soporte para Excel
+
+## GRUPO 4: Base (sin dependencias adicionales)
+# app/services/plugin_manager.py
+# app/agents/specialized_agents.py
+
+## GRUPO 5: Integración
+# app/core/service_integration.py (usa los otros módulos)
+
+## Instalación por grupos:
+
+# Solo Audio:
+# pip install openai-whisper coqui-tts librosa scipy soundfile
+
+# Solo Code Analysis:
+# pip install pylint radon rope
+
+# Solo Data Analytics:
+# pip install pandas scikit-learn plotly openpyxl
+
+# Todos los módulos avanzados (RECOMENDADO):
+# pip install -r requirements-advanced.txt
+
+## Notas:
+# - Todas las dependencias son opcionales
+# - El sistema funciona con graceful degradation
+# - Si una dependencia falta, el módulo simplemente no estará disponible
+# - Las versiones mínimas son recomendadas para máxima compatibilidad

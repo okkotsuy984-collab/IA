@@ -377,6 +377,257 @@ python -m ensurepip --upgrade
 | Simple Chat | 2-10s | Depends on LLM size |
 | Code Generation | 5-20s | Mistral: ~10s |
 | File Upload (10MB) | 1-3s | Network dependent |
+
+---
+
+## 🔍 SearXNG - Búsqueda Soberana
+
+### Problem: "SearXNG no responde" o "Connection refused al puerto 8080"
+
+**Solución:**
+
+1. Verificar que el contenedor está ejecutándose:
+   ```bash
+   docker-compose ps searxng
+   ```
+
+2. Si no está corriendo:
+   ```bash
+   docker-compose up -d searxng
+   docker-compose logs searxng
+   ```
+
+3. Esperar a que inicialice (toma ~10 segundos):
+   ```bash
+   sleep 15
+   curl http://localhost:8080
+   ```
+
+4. Verificar configuración:
+   ```bash
+   cat config/searxng/settings.yml
+   ```
+
+### Problem: "SearXNG busca pero no devuelve resultados"
+
+**Causas:**
+- Los motores de búsqueda están deshabilitados
+- No hay conexión a internet
+
+**Soluciones:**
+
+1. Verificar que hay conexión:
+   ```bash
+   curl https://www.google.com
+   ```
+
+2. Habilitar motores en settings.yml:
+   ```yaml
+   engines:
+     - name: google
+       engine: google
+       disabled: false    # Aseguróse que sea false
+   ```
+
+3. Reiniciar SearXNG:
+   ```bash
+   docker-compose restart searxng
+   ```
+
+### Problem: "Búsquedas muy lentas"
+
+**Solución:**
+
+- SearXNG busca en múltiples motores (lento por defecto)
+- Editar settings.yml para reducir motores:
+  ```yaml
+  engines:
+    - name: google
+      engine: google
+      shortcut: go
+    - name: duckduckgo
+      engine: duckduckgo
+      shortcut: ddg
+  ```
+
+---
+
+## 📚 Archivos ZIM - Wikipedia Offline
+
+### Problem: "zimply no instalado" o "ImportError"
+
+**Solución:**
+```bash
+pip install zimply
+```
+
+### Problem: "No se encuentran archivos ZIM"
+
+**Checklist:**
+
+1. Verificar directorio:
+   ```bash
+   # Archivos deben estar aquí:
+   ls -lh ./data/zim_files/
+   ```
+
+2. Descargar archivos:
+   ```bash
+   # Ver disponibles
+   python setup_zim_files.py --list
+   
+   # Descargar recomendados
+   python setup_zim_files.py --all
+   
+   # Ver instalados
+   python setup_zim_files.py --installed
+   ```
+
+3. Crear archivo de prueba:
+   ```bash
+   python setup_zim_files.py --test
+   ```
+
+### Problem: "Búsqueda en Wikipedia devuelve resultados vacíos"
+
+**Razones:**
+- No hay archivos ZIM descargados
+- El término no existe en los ZIM disponibles
+
+**Soluciones:**
+
+1. Verificar que hay ZIM:
+   ```bash
+   python setup_zim_files.py --installed
+   ```
+
+2. Descargar si no hay:
+   ```bash
+   python setup_zim_files.py --download wikipedia_es_mini
+   ```
+
+3. Probar búsqueda:
+   ```python
+   from app.services.wiki_local import search_wikipedia_offline
+   results = search_wikipedia_offline("python")
+   print(f"Encontrados: {len(results) if results else 0}")
+   ```
+
+### Problem: "Los archivos ZIM son muy grandes"
+
+**Opciones:**
+
+| Archivo | Tamaño | Contenido |
+|---------|--------|-----------|
+| wikipedia_es_mini | ~20GB | Wikipedia sin imágenes ⭐ |
+| wikipedia_es | ~80GB | Wikipedia completa |
+| wiktionary_es | ~2GB | Solo diccionario |
+| wikibooks_es | ~1.5GB | Libros y tutoriales |
+
+**Recomendación:** Comenzar con wikipedia_es_mini (~20GB es razonable)
+
+---
+
+## 🧠 ChromaDB - Base de Datos Vectorial
+
+### Problem: "ChromaDB no conecta" o "Connection refused al 8001"
+
+**Solución:**
+
+1. Verificar contenedor:
+   ```bash
+   docker-compose ps chromadb
+   docker-compose logs chromadb
+   ```
+
+2. Reiniciar si falla:
+   ```bash
+   docker-compose restart chromadb
+   sleep 10
+   curl http://localhost:8001/api/v1/heartbeat
+   ```
+
+### Problem: "Embeddings no se guardan"
+
+**Verificar:**
+
+1. ChromaDB está corriendo:
+   ```bash
+   curl http://localhost:8001/api/v1/heartbeat
+   ```
+
+2. Directorio de persistencia existe:
+   ```bash
+   ls -lh ./data/chroma_db/
+   ```
+
+3. Permisos de escritura:
+   ```bash
+   chmod -R 755 ./data/chroma_db/
+   ```
+
+---
+
+## 🔧 Configuración Todo en Uno
+
+**Problema: No sé por dónde empezar**
+
+**Solución - Script de configuración automática:**
+
+```bash
+# Configuración interactiva guiada
+python setup_cerebro.py
+
+# Descarga de archivos ZIM
+python setup_zim_files.py --all
+
+# Iniciar infraestructura
+docker-compose up -d
+
+# Verificar todo
+docker-compose ps
+curl http://localhost:8000/health
+```
+
+---
+
+## 📊 Health Check Completo
+
+Verifica que todo funciona:
+
+```bash
+#!/bin/bash
+echo "🔍 Health Check - Cerebro v3.0"
+echo "==============================="
+echo ""
+
+echo "✓ API (8000)"
+curl -s http://localhost:8000/health | jq . || echo "❌ Error"
+
+echo ""
+echo "✓ SearXNG (8080)"
+curl -s http://localhost:8080 | head -1 || echo "❌ Error"
+
+echo ""
+echo "✓ ChromaDB (8001)"
+curl -s http://localhost:8001/api/v1/heartbeat | jq . || echo "❌ Error"
+
+echo ""
+echo "✓ Ollama (11434)"
+curl -s http://localhost:11434/api/tags | jq . || echo "❌ Error"
+
+echo ""
+echo "✓ Archivos ZIM"
+python setup_zim_files.py --installed || echo "❌ Error"
+
+echo ""
+echo "==============================="
+echo "✅ Verificación completa"
+```
+
+---
+
+**Para más ayuda o reportar problemas, consulta README.md o ZIM_SETUP.md**
 | File Read (PDF 100MB) | 2-5s | Depends on file size |
 | Image Generation | 30-60s | First run loads model |
 | Image Generation (cached) | 15-30s | Subsequent runs |

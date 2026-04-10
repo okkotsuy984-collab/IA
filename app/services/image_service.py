@@ -1,52 +1,99 @@
 import os
 import logging
 import requests
-from typing import Optional
+from typing import Optional, Dict, Any
 from config.settings import HUGGINGFACE_API_KEY, IMAGE_GENERATION_MODEL
+from app.services.image_gen import image_service as local_image_service
 
 logger = logging.getLogger(__name__)
 
 
 class ImageService:
-    """Servicio para generar imágenes a partir de prompts.
+    """Servicio para generar imágenes - LOCAL FIRST, fallback a HuggingFace.
     
-    Usa Hugging Face Inference API (Stable Diffusion, etc).
-    Sin restricciones: genera cualquier contenido.
+    Prioridad:
+    1. Generación LOCAL con Stable Diffusion (image_gen.py)
+    2. Fallback a HuggingFace API si no disponible localmente
+    
+    Soberanía: 100% local si es posible, mínima dependencia externa.
     """
 
     @staticmethod
-    def generate(prompt: str, model: str = IMAGE_GENERATION_MODEL) -> Optional[bytes]:
-        """Genera imagen a partir de un prompt.
+    def generate(prompt: str, model: str = IMAGE_GENERATION_MODEL, local_first: bool = True) -> Optional[Dict[str, Any]]:
+        """Genera imagen con fallback escalado.
         
         Args:
             prompt: Descripción de la imagen a generar
-            model: Modelo de Hugging Face a usar
+            model: Modelo a usar (ignorado si local)
+            local_first: Intentar generación local primero
             
         Returns:
-            Bytes de la imagen, o None si falla
+            Dict con 'image' (PIL Image) y 'metadata', o bytes si HuggingFace, o None
             
         Raises:
-            RuntimeError: Si falla la generación o API key no configurada
+            RuntimeError: Si ambas fallan y se requiere
             ValueError: Si el prompt está vacío
         """
         if not prompt or not prompt.strip():
             logger.error("Prompt vacío para generación de imagen")
             raise ValueError("El prompt no puede estar vacío")
 
-        if not HUGGINGFACE_API_KEY:
-            logger.error("HUGGINGFACE_API_KEY no configurada")
-            raise RuntimeError(
-                "HUGGINGFACE_API_KEY no configurada. "
-                "Define en env: HUGGINGFACE_API_KEY=tu_token"
+        # 1. Intentar generación LOCAL si está habilitada
+        if local_first:
+            logger.info(f"🖼️  Intentando imagen LOCAL: {prompt[:50]}...")
+            local_result = ImageService._generate_local(prompt)
+            if local_result:
+                logger.info("✅ Imagen generada localmente")
+                return local_result
+            else:
+                logger.warning("❌ Generación local fallida, intentando fallback...")
+
+        # 2. Fallback a HuggingFace API
+        logger.info(f"🌐 Fallback a HuggingFace API: {prompt[:50]}...")
+        api_result = ImageService._generate_huggingface(prompt, model)
+        if api_result:
+            logger.info("✅ Imagen generada via HuggingFace API")
+            return api_result
+        
+        logger.error("❌ Ambos métodos de generación fallaron")
+        return None
+
+    @staticmethod
+    def _generate_local(prompt: str) -> Optional[Dict[str, Any]]:
+        """Genera imagen usando Stable Diffusion local."""
+        try:
+            # Asegurar que el modelo está cargado
+            if not local_image_service.generators[local_image_service.current_model].is_loaded:
+                logger.debug("Cargando modelo Stable Diffusion...")
+                local_image_service.generators[local_image_service.current_model].load_model()
+            
+            # Generar imagen
+            result = local_image_service.generate(
+                prompt=prompt,
+                negative_prompt="blurry, low quality, logo, watermark",
+                width=512,
+                height=512,
+                num_inference_steps=20,
+                guidance_scale=7.5
             )
+            
+            return result
+        except Exception as e:
+            logger.warning(f"Error en generación local: {e}")
+            return None
 
-        url = f"https://api-inference.huggingface.co/models/{model}"
-        headers = {"Authorization": f"Bearer {HUGGINGFACE_API_KEY}"}
-        payload = {"inputs": prompt}
-
-        logger.info(f"Generando imagen con modelo {model}: {prompt[:50]}...")
+    @staticmethod
+    def _generate_huggingface(prompt: str, model: str) -> Optional[bytes]:
+        """Fallback a HuggingFace API si local no disponible."""
+        if not HUGGINGFACE_API_KEY:
+            logger.warning("HUGGINGFACE_API_KEY no configurada - continuando sin API")
+            return None
 
         try:
+            url = f"https://api-inference.huggingface.co/models/{model}"
+            headers = {"Authorization": f"Bearer {HUGGINGFACE_API_KEY}"}
+            payload = {"inputs": prompt}
+
             response = requests.post(
                 url,
                 headers=headers,
@@ -55,50 +102,50 @@ class ImageService:
             )
 
             if response.status_code == 200:
-                logger.info(f"Imagen generada exitosamente: {len(response.content)} bytes")
+                logger.info(f"Imagen generada via API: {len(response.content)} bytes")
                 return response.content
             else:
-                error_msg = f"Error Hugging Face: {response.status_code} - {response.text[:200]}"
-                logger.error(error_msg)
-                raise RuntimeError(error_msg)
+                logger.error(f"Error HuggingFace {response.status_code}: {response.text[:200]}")
+                return None
 
         except requests.Timeout:
-            logger.error("Timeout generando imagen")
-            raise RuntimeError("Timeout: La generación de imagen tardó demasiado")
+            logger.error("Timeout generando imagen via API")
+            return None
         except requests.RequestException as e:
-            logger.error(f"Error de conexión generando imagen: {e}")
-            raise RuntimeError(f"Error de conexión: {e}")
+            logger.error(f"Error conexión API: {e}")
+            return None
 
     @staticmethod
-    def save_image(image_bytes: bytes, path: str) -> str:
+    def save_image(image_data: Any, path: str) -> str:
         """Guarda imagen en path y retorna la ruta.
         
         Args:
-            image_bytes: Bytes de la imagen
+            image_data: PIL Image (local) o bytes (API)
             path: Ruta donde guardar
             
         Returns:
             Ruta del archivo guardado
-            
-        Raises:
-            ValueError: Si image_bytes está vacío
-            IOError: Si no se puede escribir el archivo
         """
-        if not image_bytes:
-            logger.error("Bytes vacíos para guardar imagen")
-            raise ValueError("Los bytes de la imagen no pueden estar vacíos")
-
         try:
             dir_path = os.path.dirname(path)
             if dir_path:
                 os.makedirs(dir_path, exist_ok=True)
 
-            with open(path, "wb") as f:
-                f.write(image_bytes)
+            # Manejo de PIL Image vs bytes
+            if hasattr(image_data, 'save'):
+                # Es una PIL Image
+                image_data.save(path)
+                logger.info(f"PIL Image guardada en: {path}")
+            elif isinstance(image_data, bytes):
+                # Son bytes
+                with open(path, "wb") as f:
+                    f.write(image_data)
+                logger.info(f"Imagen (bytes) guardada en: {path}")
+            else:
+                raise ValueError(f"Tipo de imagen no soportado: {type(image_data)}")
 
-            logger.info(f"Imagen guardada en: {path}")
             return path
 
-        except IOError as e:
+        except Exception as e:
             logger.error(f"Error guardando imagen en {path}: {e}")
             raise

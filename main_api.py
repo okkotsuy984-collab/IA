@@ -17,7 +17,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.db.database import Base, engine
 from app.models.user import User      # noqa: F401  — necesario para que SQLAlchemy registre el modelo
 from app.models.memory import Memory  # noqa: F401
-from api.routes import auth, chat, files, images
+from app.utils.privacy_manager import privacy_manager  # Importa y activa filtros de privacidad
+from api.routes import auth, chat, files, images, sovereignty
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +50,9 @@ app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(files.router)
 app.include_router(images.router)
+app.include_router(sovereignty.router)
 
-logger.info("Todos los enrutadores incluidos")
+logger.info("Todos los enrutadores incluidos (incluyendo rutas de soberanía)")
 
 
 @app.get("/health", tags=["health"])
@@ -63,3 +65,15 @@ def health() -> Dict[str, str]:
     """
     logger.debug("Health check solicitado")
     return {"status": "ok"}
+
+
+@app.get("/privacy/audit", tags=["privacy"])
+def privacy_audit() -> Dict[str, Any]:
+    """
+    Auditoría de privacidad del sistema.
+
+    Returns:
+        Dict[str, Any]: Reporte completo de privacidad.
+    """
+    logger.info("Auditoría de privacidad solicitada")
+    return privacy_manager.privacy_audit()

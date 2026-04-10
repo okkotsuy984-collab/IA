@@ -1,17 +1,285 @@
-# Neuro AI 2.0 - IA con lectura de archivos, generación de imágenes y código
+# 🧠 Cerebro v3.0 - IA Completamente Soberana
 
-Sistema de asistente IA avanzado con capacidad de leer PDFs, DOCX, TXT, generar imágenes y crear código sin restricciones.
+Sistema de inteligencia artificial 100% soberano y privado que opera completamente offline sin depender de servicios externos. Construido con Ollama, SQLite encriptada, y servicios locales auto-alojados.
 
-## ✨ Características principales
+## 🌟 Características Soberanas
 
-- **Chat inteligente**: Conversaciones con historial y memoria
-- **Lectura de archivos**: Soporte para PDF, DOCX, TXT, JSON, MD, PY
-- **Generación de imágenes**: Crea imágenes a partir de prompts (Stable Diffusion)
-- **Generación de código**: Crea código en cualquier lenguaje sin restricciones
-- **Análisis de código**: Lee y analiza archivos de programación
-- **Detección de intenciones**: NLU con spaCy o fallback regex
-- **API segura**: JWT + Bearer token
-- **Base de datos**: SQLite/PostgreSQL con memoria persistente
+### 🔒 Privacidad Total
+- **Sanitización automática**: Eliminación de datos sensibles en tiempo real
+- **Encriptación AES-256**: Base de datos y comunicaciones encriptadas
+- **Modo ultra-privado**: Logging mínimo y anonimización completa
+- **Auditoría de privacidad**: Monitoreo continuo de cumplimiento
+
+### 🔍 Búsqueda Soberana
+- **SearXNG local**: Meta-buscador web auto-alojado sin rastreo
+- **Web scraping ético**: Extracción de contenido con trafilatura
+- **Sin dependencias externas**: Búsqueda completamente local
+
+### 📚 Conocimiento Offline
+- **Wikipedia ZIM**: Acceso offline a conocimiento enciclopédico
+- **Archivos locales**: Procesamiento de PDFs, DOCX, código fuente
+- **Base de datos vectorial**: Búsqueda semántica con ChromaDB
+
+### 🎨 Generación Local
+- **Stable Diffusion**: Imágenes generadas localmente sin APIs externas
+- **Modelos SD/SDXL**: Soporte para diferentes arquitecturas
+- **Optimización GPU**: Aceleración por hardware disponible
+
+### 🧠 Memoria Inteligente
+- **ChromaDB vectorial**: Embeddings locales con sentence-transformers
+- **Búsqueda semántica**: Recuperación contextual inteligente
+- **Memoria conversacional**: Historial persistente y relevante
+
+## 🏗️ Arquitectura Soberana
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Cerebro v3.0                             │
+│              Sistema 100% Soberano                          │
+├─────────────────────────────────────────────────────────────┤
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐           │
+│  │  SearXNG    │ │  Wikipedia  │ │  ChromaDB   │           │
+│  │  (Búsqueda) │ │   ZIM       │ │ (Vectores)  │           │
+│  └─────────────┘ └─────────────┘ └─────────────┘           │
+│                                                             │
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐           │
+│  │  Stable     │ │   Ollama    │ │   SQLite    │           │
+│  │ Diffusion   │ │  (LLM)      │ │ (Encriptado)│           │
+│  └─────────────┘ └─────────────┘ └─────────────┘           │
+│                                                             │
+│           Pipeline: Planner → Executor → Analyst           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## 🚀 Inicio Rápido
+
+### 1. Clonar y configurar
+```bash
+git clone <repository>
+cd cerebro-v3
+cp .env.example .env
+```
+
+### 2. Configurar variables de entorno
+```bash
+# Privacidad
+export PRIVACY_MODE=ultra
+export ENCRYPTION_KEY=tu-clave-aes-256-32-caracteres
+
+# Servicios soberanos
+export SEARXNG_HOST=http://localhost:8080
+export CHROMADB_HOST=http://localhost:8001
+
+# Base de datos
+export DATABASE_URL=sqlite:///./cerebro.db
+```
+
+### 3. Instalar dependencias
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Ejecutar con Docker (Recomendado)
+```bash
+docker-compose up -d
+```
+
+### 5. Verificar servicios
+```bash
+# API principal
+curl http://localhost:8000/health
+
+# SearXNG
+curl http://localhost:8080
+
+# ChromaDB
+curl http://localhost:8001/api/v1/heartbeat
+
+# Generación de imágenes
+curl http://localhost:8002/health
+```
+
+## 🔧 Configuración Avanzada
+
+### Privacidad Ultra
+```bash
+export ULTRA_PRIVATE=true
+export LOG_LEVEL=ERROR
+export AUDIT_MODE=continuous
+```
+
+### Modelos de IA
+```bash
+# Ollama
+export MODEL_NAME=llama3.2
+
+# Stable Diffusion
+export SD_MODEL=stabilityai/stable-diffusion-2-1
+export SD_DEVICE=auto  # auto, cpu, cuda, mps
+```
+
+### Base de Datos Vectorial
+```bash
+export CHROMA_PERSIST_DIR=./data/chroma_db
+export EMBEDDING_MODEL=all-MiniLM-L6-v2
+```
+
+## 📖 Uso del Sistema
+
+### API REST
+```python
+import requests
+
+# Chat soberano
+response = requests.post("http://localhost:8000/chat", json={
+    "user_id": 1,
+    "message": "¿Qué es la soberanía digital?"
+})
+
+print(response.json()["response"])
+```
+
+### Generación de Imágenes
+```python
+# Via API
+response = requests.post("http://localhost:8002/generate", json={
+    "prompt": "un cerebro con circuitos neuronales",
+    "width": 512,
+    "height": 512
+})
+```
+
+### Búsqueda Soberana
+```python
+from app.services.search_service import SovereignSearch
+
+search = SovereignSearch()
+results = await search.search("inteligencia artificial soberana")
+```
+
+## 🧪 Testing y Validación
+
+### Demo Completa
+```bash
+python demo_soberania.py
+```
+
+Ejecuta pruebas de:
+- ✅ Sanitización de privacidad
+- ✅ Búsqueda con SearXNG
+- ✅ Wikipedia offline
+- ✅ Memoria vectorial
+- ✅ Generación de imágenes
+- ✅ Pipeline integrado
+
+### Tests Unitarios
+```bash
+pytest tests/ -v
+```
+
+### Health Checks
+```bash
+# Todos los servicios
+docker-compose ps
+
+# Logs de servicios
+docker-compose logs api
+docker-compose logs ollama
+docker-compose logs searxng
+```
+
+## 🔒 Seguridad y Privacidad
+
+### Modo Ultra-Privado
+- **Sanitización automática**: Regex patterns para datos sensibles
+- **Encriptación**: AES-256 para datos en reposo
+- **Auditoría**: Logs de acceso y modificaciones
+- **Anonimización**: Eliminación de PII automática
+
+### Configuración de Retención
+```bash
+export CHAT_RETENTION_DAYS=365
+export LOG_RETENTION_DAYS=90
+export VECTOR_RETENTION_DAYS=180
+```
+
+### Verificación de Privacidad
+```bash
+curl http://localhost:8000/privacy/audit
+```
+
+## 📚 Servicios Soberanos
+
+### SearXNG (Búsqueda)
+- **Puerto**: 8080
+- **Config**: `./config/searxng`
+- **Sin rastreo**: Respetuoso con privacidad
+
+### ChromaDB (Vectores)
+- **Puerto**: 8001
+- **Datos**: `./data/chroma_db`
+- **Embeddings**: sentence-transformers local
+
+### Stable Diffusion (Imágenes)
+- **Puerto**: 8002
+- **Modelos**: `./models`
+- **GPU**: Aceleración automática
+
+### Ollama (LLM)
+- **Puerto**: 11434
+- **Modelo**: llama3.2
+- **Offline**: Completamente local
+
+## 🛠️ Desarrollo
+
+### Estructura del Proyecto
+```
+cerebro-v3/
+├── app/
+│   ├── core/           # Pipeline principal
+│   ├── services/       # Servicios soberanos
+│   │   ├── search_service.py    # SearXNG
+│   │   ├── wiki_local.py       # Wikipedia ZIM
+│   │   ├── vector_db.py        # ChromaDB
+│   │   ├── image_gen.py        # Stable Diffusion
+│   │   └── memory_service.py   # SQLite encriptado
+│   ├── utils/
+│   │   └── privacy_manager.py  # Privacidad avanzada
+│   └── agents/         # Planner, Executor, Analyst
+├── config/             # Configuraciones
+├── data/              # Datos persistentes
+├── models/            # Modelos de IA
+├── tests/             # Tests
+├── docker-compose.yml # Infraestructura
+└── requirements.txt   # Dependencias
+```
+
+### Agregar Nuevo Servicio
+1. Crear módulo en `app/services/`
+2. Actualizar `docker-compose.yml`
+3. Agregar a `orchestrator.py`
+4. Actualizar `requirements.txt`
+5. Crear tests
+
+## 🤝 Contribuir
+
+1. Fork el proyecto
+2. Crear rama feature (`git checkout -b feature/nueva-funcion`)
+3. Commit cambios (`git commit -am 'Agrega nueva función'`)
+4. Push (`git push origin feature/nueva-funcion`)
+5. Crear Pull Request
+
+## 📄 Licencia
+
+Este proyecto es software libre bajo licencia MIT. Consulta el archivo LICENSE para más detalles.
+
+## ⚠️ Descargo de Responsabilidad
+
+Este sistema está diseñado para uso educativo y de investigación. Los usuarios son responsables del uso ético y legal del sistema. No se recomienda para procesamiento de datos sensibles sin revisión de seguridad adicional.
+
+---
+
+**Cerebro v3.0** - Tu IA soberana, privada y completamente offline. 🚀
 
 ## 🚀 Instalación
 

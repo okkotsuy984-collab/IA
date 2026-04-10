@@ -1,0 +1,336 @@
+"""
+Módulo de Conocimiento Enciclopédico Offline - Cerebro v3.0
+
+Implementa consulta de archivos ZIM (Wikipedia dumps) para acceso
+enciclopédico completo sin conexión a internet.
+
+Requiere: zimply (pip install zimply)
+"""
+
+import logging
+import os
+from typing import List, Dict, Any, Optional
+from pathlib import Path
+
+try:
+    import zimply
+    HAS_ZIMPLY = True
+except ImportError:
+    HAS_ZIMPLY = False
+    logging.warning("zimply no instalado. Instala: pip install zimply")
+
+logger = logging.getLogger(__name__)
+
+
+class ZimReader:
+    """Lector de archivos ZIM para acceso offline a Wikipedia."""
+
+    def __init__(self, zim_path: str):
+        """
+        Inicializa el lector ZIM.
+
+        Args:
+            zim_path: Ruta al archivo .zim
+        """
+        self.zim_path = Path(zim_path)
+        self.zim_file = None
+        self.article_count = 0
+
+        if not self.zim_path.exists():
+            raise FileNotFoundError(f"Archivo ZIM no encontrado: {zim_path}")
+
+        if HAS_ZIMPLY:
+            try:
+                self.zim_file = zimply.ZimFile(str(self.zim_path))
+                self.article_count = len(self.zim_file)
+                logger.info(f"ZIM cargado: {self.article_count} artículos")
+            except Exception as e:
+                logger.error(f"Error cargando ZIM: {e}")
+                raise
+        else:
+            logger.warning("zimply no disponible - funcionalidad limitada")
+
+    def search_articles(self, query: str, max_results: int = 5) -> List[Dict[str, Any]]:
+        """
+        Busca artículos que contengan la consulta.
+
+        Args:
+            query: Término de búsqueda
+            max_results: Máximo número de resultados
+
+        Returns:
+            Lista de artículos encontrados
+        """
+        if not self.zim_file:
+            return []
+
+        results = []
+        query_lower = query.lower()
+
+        try:
+            # Buscar en títulos primero
+            for entry in self.zim_file:
+                if len(results) >= max_results:
+                    break
+
+                if hasattr(entry, 'title') and query_lower in entry.title.lower():
+                    content = self._extract_content(entry)
+                    if content:
+                        results.append({
+                            'title': entry.title,
+                            'url': getattr(entry, 'url', ''),
+                            'content': content[:1000],  # Primeros 1000 chars
+                            'namespace': getattr(entry, 'namespace', ''),
+                            'full_content': content
+                        })
+
+            # Si no hay suficientes resultados, buscar en contenido
+            if len(results) < max_results:
+                for entry in self.zim_file:
+                    if len(results) >= max_results:
+                        break
+
+                    content = self._extract_content(entry)
+                    if content and query_lower in content.lower():
+                        # Evitar duplicados
+                        if not any(r['title'] == getattr(entry, 'title', '') for r in results):
+                            results.append({
+                                'title': getattr(entry, 'title', ''),
+                                'url': getattr(entry, 'url', ''),
+                                'content': content[:1000],
+                                'namespace': getattr(entry, 'namespace', ''),
+                                'full_content': content
+                            })
+
+            logger.info(f"Búsqueda '{query}' en ZIM: {len(results)} resultados")
+            return results
+
+        except Exception as e:
+            logger.error(f"Error buscando en ZIM: {e}")
+            return []
+
+    def get_article(self, title: str) -> Optional[Dict[str, Any]]:
+        """
+        Obtiene un artículo específico por título.
+
+        Args:
+            title: Título del artículo
+
+        Returns:
+            Artículo completo o None si no encontrado
+        """
+        if not self.zim_file:
+            return None
+
+        try:
+            for entry in self.zim_file:
+                if hasattr(entry, 'title') and entry.title == title:
+                    content = self._extract_content(entry)
+                    return {
+                        'title': entry.title,
+                        'url': getattr(entry, 'url', ''),
+                        'content': content,
+                        'namespace': getattr(entry, 'namespace', ''),
+                        'full_content': content
+                    }
+            return None
+        except Exception as e:
+            logger.error(f"Error obteniendo artículo '{title}': {e}")
+            return None
+
+    def _extract_content(self, entry) -> str:
+        """Extrae contenido de texto plano de una entrada ZIM."""
+        try:
+            if hasattr(entry, 'read') and callable(entry.read):
+                content = entry.read().decode('utf-8', errors='ignore')
+                # Limpiar HTML básico si existe
+                import re
+                content = re.sub(r'<[^>]+>', '', content)  # Remover tags HTML
+                return content.strip()
+            return ""
+        except Exception as e:
+            logger.debug(f"Error extrayendo contenido: {e}")
+            return ""
+
+    def get_random_articles(self, count: int = 3) -> List[Dict[str, Any]]:
+        """Obtiene artículos aleatorios para exploración."""
+        if not self.zim_file:
+            return []
+
+        import random
+        results = []
+
+        try:
+            # Convertir a lista para poder samplear
+            entries = list(self.zim_file)
+            if len(entries) < count:
+                count = len(entries)
+
+            sampled = random.sample(entries, count)
+
+            for entry in sampled:
+                content = self._extract_content(entry)
+                if content:
+                    results.append({
+                        'title': getattr(entry, 'title', ''),
+                        'url': getattr(entry, 'url', ''),
+                        'content': content[:500],
+                        'namespace': getattr(entry, 'namespace', ''),
+                        'full_content': content
+                    })
+
+            return results
+        except Exception as e:
+            logger.error(f"Error obteniendo artículos aleatorios: {e}")
+            return []
+
+
+class EncyclopediaService:
+    """Servicio de enciclopedia offline usando múltiples archivos ZIM."""
+
+    def __init__(self, zim_directory: str = "./zim_files"):
+        """
+        Inicializa servicio con directorio de archivos ZIM.
+
+        Args:
+            zim_directory: Directorio donde están los archivos .zim
+        """
+        self.zim_dir = Path(zim_directory)
+        self.readers: Dict[str, ZimReader] = {}
+
+        if not self.zim_dir.exists():
+            self.zim_dir.mkdir(parents=True)
+            logger.info(f"Creado directorio ZIM: {zim_directory}")
+
+        self._load_zim_files()
+
+    def _load_zim_files(self):
+        """Carga todos los archivos ZIM del directorio."""
+        if not HAS_ZIMPLY:
+            logger.warning("zimply no disponible - servicio limitado")
+            return
+
+        zim_files = list(self.zim_dir.glob("*.zim"))
+        logger.info(f"Encontrados {len(zim_files)} archivos ZIM")
+
+        for zim_file in zim_files:
+            try:
+                name = zim_file.stem
+                self.readers[name] = ZimReader(str(zim_file))
+                logger.info(f"Cargado ZIM: {name}")
+            except Exception as e:
+                logger.error(f"Error cargando {zim_file}: {e}")
+
+    def search(self, query: str, max_results: int = 5) -> List[Dict[str, Any]]:
+        """
+        Busca en todos los archivos ZIM cargados.
+
+        Args:
+            query: Término de búsqueda
+            max_results: Máximo resultados por ZIM
+
+        Returns:
+            Resultados combinados de todos los ZIM
+        """
+        all_results = []
+
+        for name, reader in self.readers.items():
+            try:
+                results = reader.search_articles(query, max_results)
+                # Agregar fuente
+                for result in results:
+                    result['source'] = name
+                all_results.extend(results)
+            except Exception as e:
+                logger.error(f"Error buscando en {name}: {e}")
+
+        # Ordenar por relevancia (títulos primero)
+        all_results.sort(key=lambda x: x.get('title', '').lower().startswith(query.lower()), reverse=True)
+
+        # Limitar resultados totales
+        return all_results[:max_results * 2]  # Máximo doble por ZIM
+
+    def get_article(self, title: str) -> Optional[Dict[str, Any]]:
+        """
+        Busca artículo por título en todos los ZIM.
+
+        Args:
+            title: Título exacto
+
+        Returns:
+            Artículo encontrado o None
+        """
+        for name, reader in self.readers.items():
+            try:
+                article = reader.get_article(title)
+                if article:
+                    article['source'] = name
+                    return article
+            except Exception as e:
+                logger.error(f"Error obteniendo artículo de {name}: {e}")
+
+        return None
+
+    def get_status(self) -> Dict[str, Any]:
+        """Estado del servicio de enciclopedia."""
+        return {
+            'zim_files_loaded': len(self.readers),
+            'zim_names': list(self.readers.keys()),
+            'total_articles': sum(reader.article_count for reader in self.readers.values()),
+            'zim_directory': str(self.zim_dir),
+            'zimply_available': HAS_ZIMPLY
+        }
+
+
+# Instancia global
+encyclopedia = EncyclopediaService()
+
+
+def enrich_context_with_wiki(query: str, local_context: List[Any]) -> str:
+    """
+    Enriquece contexto con conocimiento enciclopédico offline.
+
+    Args:
+        query: Término a buscar
+        local_context: Contexto local
+
+    Returns:
+        Contexto enriquecido con Wikipedia offline
+    """
+    enriched = "=== CONTEXTO LOCAL ===\n"
+
+    # Contexto del historial
+    for msg in local_context:
+        enriched += f"{msg.role}: {msg.content[:150]}\n"
+
+    # Búsqueda enciclopédica
+    try:
+        results = encyclopedia.search(query, max_results=2)
+        enriched += "\n=== CONOCIMIENTO ENCICLOPÉDICO (Wikipedia Offline) ===\n"
+        for i, result in enumerate(results, 1):
+            enriched += f"\n{i}. {result['title']} (Fuente: {result['source']})\n"
+            enriched += f"   {result['content'][:400]}...\n"
+        logger.info("Contexto enriquecido con Wikipedia offline")
+    except Exception as e:
+        enriched += f"\n[Wikipedia offline no disponible: {e}]\n"
+        logger.warning(f"Búsqueda enciclopédica fallida: {e}")
+
+    return enriched
+
+
+def search_wikipedia_offline(query: str, max_results: int = 3) -> Optional[List[Dict[str, Any]]]:
+    """
+    Función de conveniencia para búsqueda en Wikipedia offline.
+
+    Args:
+        query: Término a buscar
+        max_results: Número máximo de resultados
+
+    Returns:
+        Lista de resultados o None si error
+    """
+    try:
+        return encyclopedia.search(query, max_results=max_results)
+    except Exception as e:
+        logger.error(f"Error en búsqueda Wikipedia offline: {e}")
+        return None

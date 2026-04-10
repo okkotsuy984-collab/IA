@@ -79,3 +79,15 @@ logger.info(f"Tamaño máximo de archivo: {MAX_FILE_SIZE_MB}MB")
 # Directorio de carga
 UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "./uploads")
 logger.info(f"Directorio de uploads: {UPLOAD_DIR}")
+
+# Configuración de privacidad
+ULTRA_PRIVATE: bool = os.getenv("ULTRA_PRIVATE", "false").lower() == "true"
+if ULTRA_PRIVATE:
+    logger.warning("🛡️  MODO ULTRA-PRIVADO ACTIVADO - Logging mínimo")
+else:
+    logger.info("✓ Modo privacidad estándar")
+
+# Configuración de retención de datos (días)
+CHAT_RETENTION_DAYS: int = int(os.getenv("CHAT_RETENTION_DAYS", "365"))
+LOG_RETENTION_DAYS: int = int(os.getenv("LOG_RETENTION_DAYS", "90"))
+TEMP_FILE_RETENTION_DAYS: int = int(os.getenv("TEMP_FILE_RETENTION_DAYS", "7"))

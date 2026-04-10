@@ -1,0 +1,120 @@
+# Configuración de SearXNG para Cerebro v3.0
+# Meta-buscador soberano con privacidad total
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  base_url: "http://localhost:8080/"
+  secret_key: "searxng-secret-key-change-this"
+  image_proxy: true
+  http_protocol_version: "1.1"
+  socket_timeout: 5
+
+ui:
+  static_path: ""
+  template_path: ""
+  default_theme: "simple"
+  default_locale: "es"
+  autocomplete: ""
+  autocomplete_min: 4
+  infinite_scroll: false
+  center_alignment: false
+  results_on_new_tab: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  autocomplete_min: 4
+  default_lang: "es"
+  ban_time_on_fail: 5
+  max_ban_time: 120
+  request_timeout: 3
+
+redis:
+  url: "redis://localhost:6379/0"
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s [%(name)s] %(levelname)s: %(message)s"
+
+plugins:
+  - pings
+
+# Motores de búsqueda soberanos permitidos
+engines:
+  # Búsqueda web offline (local)
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: ddg
+    disabled: false
+
+  - name: google
+    engine: google
+    shortcut: go
+    disabled: false
+
+  - name: bing
+    engine: bing
+    shortcut: bi
+    disabled: false
+
+  # Búsqueda en Wikipedia local (si tienes archivos ZIM)
+  - name: wikipedia
+    engine: wikipedia
+    shortcut: wp
+    disabled: false
+    lang: "es"
+
+  # Búsqueda de código
+  - name: github
+    engine: github
+    shortcut: gh
+    disabled: false
+
+  # Torrents y contenido distribuido (privado)
+  - name: piratebay
+    engine: piratebay
+    shortcut: tpb
+    disabled: true
+
+  # Motores de privacidad
+  - name: startpage
+    engine: startpage
+    shortcut: sp
+    disabled: false
+
+  - name: searx
+    engine: searx
+    shortcut: sx
+    disabled: false
+
+  # LibreOffice/Documentos
+  - name: wikimedia-commons
+    engine: wikimedia
+    shortcut: wikic
+    disabled: false
+
+# Categorías personalizadas
+categories:
+  general: []
+  images: []
+  news: []
+  map: []
+  music: []
+  social media: []
+  files: []
+  it: []
+  science: []
+  social: []
+  entertainment: []
+
+# Tokens de proxy seguro (opcional)
+enable_doi_resolver: true
+
+# Configuración de privacidad
+outgoing:
+  request_timeout: 3
+  max_request_timeout: 10
+  pool_connections: 100
+  pool_maxsize: 10
+  enable_ipv6: false

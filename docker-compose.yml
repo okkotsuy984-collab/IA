@@ -6,27 +6,34 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: neuro_ai_api
+    container_name: cerebro_api
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=sqlite:///./neuro_ai.db
+      - DATABASE_URL=sqlite:///./cerebro.db
       - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-in-production}
-      - MODEL_NAME=${MODEL_NAME:-mistral}
-      - HUGGINGFACE_API_KEY=${HUGGINGFACE_API_KEY:-}
+      - MODEL_NAME=${MODEL_NAME:-llama3.2}
       - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434}
+      - SEARXNG_HOST=${SEARXNG_HOST:-http://searxng:8080}
+      - CHROMADB_HOST=${CHROMADB_HOST:-http://chromadb:8001}
+      - PRIVACY_MODE=${PRIVACY_MODE:-ultra}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
     volumes:
       - ./uploads:/app/uploads
-      - ./neuro_ai.db:/app/neuro_ai.db
+      - ./cerebro.db:/app/cerebro.db
+      - ./data:/app/data
+      - ./models:/app/models
     depends_on:
       - ollama
+      - searxng
+      - chromadb
     restart: unless-stopped
     command: uvicorn main_api:app --host 0.0.0.0 --port 8000
 
   # LLM Service (Ollama)
   ollama:
     image: ollama/ollama:latest
-    container_name: neuro_ai_ollama
+    container_name: cerebro_ollama
     ports:
       - "11434:11434"
     environment:
@@ -36,29 +43,100 @@ services:
     restart: unless-stopped
     command: serve
 
+  # Meta-Search Engine (SearXNG)
+  searxng:
+    image: searxng/searxng:latest
+    container_name: cerebro_searxng
+    ports:
+      - "8080:8080"
+    volumes:
+      - searxng_data:/etc/searxng
+      - ./config/searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=https://localhost:8080/
+      - SEARXNG_SECRET_KEY=${SEARXNG_SECRET_KEY:-searxng-secret-key}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Vector Database (ChromaDB)
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: cerebro_chromadb
+    ports:
+      - "8001:8000"
+    volumes:
+      - chromadb_data:/chroma/chroma
+    environment:
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+      - CHROMA_SERVER_CORS_ALLOW_ORIGINS=["*"]
+      - ANONYMIZED_TELEMETRY=FALSE
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Image Generation Service (Stable Diffusion)
+  image_gen:
+    build:
+      context: .
+      dockerfile: Dockerfile.image_gen
+    container_name: cerebro_image_gen
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./models:/app/models
+      - image_gen_cache:/app/.cache
+    environment:
+      - HF_HOME=/app/.cache/huggingface
+      - TORCH_HOME=/app/.cache/torch
+      - PYTHONPATH=/app
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import torch; print('GPU available' if torch.cuda.is_available() else 'CPU only')"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+
   # Database (Optional PostgreSQL)
   postgres:
     image: postgres:16-alpine
-    container_name: neuro_ai_db
+    container_name: cerebro_db
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-neuro_ai}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neuro_ai_password}
-      POSTGRES_DB: ${POSTGRES_DB:-neuro_ai_db}
+      POSTGRES_USER: ${POSTGRES_USER:-cerebro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cerebro_password}
+      POSTGRES_DB: ${POSTGRES_DB:-cerebro_db}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U neuro_ai"]
+      test: ["CMD-SHELL", "pg_isready -U cerebro"]
       interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
   ollama_data:
+  searxng_data:
+  chromadb_data:
   postgres_data:
+  image_gen_cache:
 
 networks:
   default:
-    name: neuro_ai_network
+    name: cerebro_network

@@ -1,0 +1,36 @@
+# Dockerfile para servicio de generación de imágenes local
+FROM python:3.11-slim
+
+# Instalar dependencias del sistema
+RUN apt-get update && apt-get install -y \
+    git \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instalar PyTorch con CUDA support (si hay GPU)
+RUN pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+
+# Instalar diffusers y dependencias
+RUN pip install \
+    diffusers \
+    transformers \
+    accelerate \
+    sentencepiece \
+    safetensors \
+    xformers
+
+# Crear directorios
+RUN mkdir -p /app/models /app/.cache
+
+# Copiar código
+COPY app/services/image_gen.py /app/image_gen_service.py
+COPY requirements.txt /app/requirements.txt
+
+# Instalar dependencias del proyecto
+RUN pip install -r /app/requirements.txt
+
+# Puerto
+EXPOSE 8000
+
+# Comando por defecto
+CMD ["python", "/app/image_gen_service.py"]

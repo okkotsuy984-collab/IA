@@ -15,3 +15,12 @@ pillow==10.1.0
 python-multipart==0.0.22
 python-dotenv==1.0.0
 python-magic==0.4.27
+cryptography==42.0.5
+
+# Dependencias para soberanía completa
+trafilatura==1.8.0
+zimply==0.1.7
+chromadb==0.4.24
+sentence-transformers==2.7.0
+PyMuPDF==1.23.25
+xformers==0.0.26
